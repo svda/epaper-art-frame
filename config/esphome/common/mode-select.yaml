@@ -1,0 +1,14 @@
+# ============================================================================
+# Mode selection via Home Assistant — opt-in package for devices that show one
+# of several artwork folders, chosen by an HA input_select.
+# ============================================================================
+# Lives under common/ because `!secret` must (see base.yaml). The device file
+# sets `mode_entity` itself; this file only supplies the credential.
+#
+# secrets.yaml needs:
+#   ha_auth: "Bearer <long-lived access token>"
+# Create the token in HA: profile -> Security -> Long-lived access tokens.
+# ============================================================================
+
+substitutions:
+  ha_auth: !secret ha_auth

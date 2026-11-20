@@ -7,6 +7,10 @@
 #         second chip-select or the split data format. See SPEC.md Q8 and
 #         esphome discussion #3507 (open).
 #
+# Mode: which artwork folder is shown is chosen in Home Assistant
+# (input_select.epaper13_mode) and read on every wake; images live in
+# www/epaper13-modes/<mode>/ on the HA host.
+#
 # Behaviour (wake -> fetch -> render -> sleep) lives in ../common/art-frame.yaml;
 # infrastructure (api/ota/wifi) in ../common/base.yaml. This file is only what is
 # true of THIS device: its pins, its panel, its cadence.
@@ -53,9 +57,15 @@ substitutions:
   # Image source — HA serves www/ at /local/... . Use the HA host DNS name
   # (`server`); mDNS names do not resolve from the ESP.
   ha_url: "http://server:8123"
-  image_dir: "local/epaper13"
+  image_dir: "local/epaper13-modes"
   manifest_file: "manifest.json"
   image_file: "test.png"
+
+  # Mode toggle: the HA input_select whose state names the folder under
+  # ${image_dir} to show (photos | art | gallery). See common/mode-select.yaml
+  # and config/homeassistant/epaper13-mode.yaml.
+  mode_entity: input_select.epaper13_mode
+  default_mode: photos
 
   # Pin map — see header.
   clk_pin: GPIO7
@@ -85,6 +95,7 @@ substitutions:
 packages:
   base: !include ../common/base.yaml
   art_frame: !include ../common/art-frame.yaml
+  mode_select: !include ../common/mode-select.yaml
 
 # Q8: the only driver observed to work on this board+panel. Pinned to a commit
 # SHA rather than @main so a third-party repo cannot change under us.

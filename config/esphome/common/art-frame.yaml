@@ -6,6 +6,14 @@
 #   ${ha_url} ${image_dir} ${manifest_file} ${image_file}
 #   ${run_duration} ${sleep_duration} ${wake_hours} ${timezone}
 #
+# MODES (optional): a device that sets `mode_entity` (an HA input_select) shows
+# the folder ${image_dir}/<state of that entity> instead of ${image_dir}. Each
+# wake reads the state over HA's REST API (`ha_auth` is the Authorization header
+# value, "Bearer <token>"; it comes from common/mode-select.yaml). If the read
+# fails the last known mode, persisted in flash, is used (`default_mode` until
+# the first successful read). Left empty, the
+# device behaves exactly as before.
+#
 # `wake_hours` is the refresh schedule: a comma-separated, ASCENDING list of
 # local hours (e.g. `"6, 12, 18"`) the frame should show the next image at.
 # Leave it empty (`""`) to keep the fixed `${sleep_duration}` cadence.
@@ -15,6 +23,11 @@
 # platform, model, pins and dimensions differ per panel, and ESPHome's list
 # merging makes a partially-overridden `display:` list fragile.
 # ============================================================================
+
+substitutions:
+  mode_entity: ""
+  default_mode: ""
+  ha_auth: ""
 
 esphome:
   # `name`/`friendly_name` are REQUIRED inside the esphome block itself, so they
@@ -30,7 +43,7 @@ esphome:
       - wait_until:
           condition:
             wifi.connected:
-      - script.execute: fetch_manifest
+      - script.execute: resolve_mode
 
 # Wake cycle. `run_duration` is a BACKSTOP only: the pipeline calls
 # deep_sleep.enter as soon as the render completes, so power is never cut
@@ -56,6 +69,11 @@ time:
 http_request:
 
 globals:
+  # Folder (under ${image_dir}) the images are fetched from; "" = ${image_dir} itself.
+  - id: art_mode
+    type: std::string
+    restore_value: true
+    initial_value: '"${default_mode}"'
   # Round-robin position, persisted across deep-sleep reboots (flash Preferences).
   - id: art_index
     type: int
@@ -78,10 +96,60 @@ globals:
     initial_value: "1"
 
 script:
+  # Pick the folder for this wake, then fetch its manifest. Falls through to
+  # fetch_manifest with whatever mode was last known on any failure.
+  - id: resolve_mode
+    then:
+      - if:
+          condition:
+            lambda: 'return std::string("${mode_entity}").empty();'
+          then:
+            - script.execute: fetch_manifest
+          else:
+            - http_request.get:
+                url: "${ha_url}/api/states/${mode_entity}"
+                request_headers:
+                  Authorization: "${ha_auth}"
+                capture_response: true
+                on_response:
+                  then:
+                    - lambda: |-
+                        if (response->status_code != 200) {
+                          ESP_LOGW("art", "mode HTTP status %d; keeping '%s'", response->status_code, id(art_mode).c_str());
+                          return;
+                        }
+                        // Pull "state":"<mode>" out of the entity JSON. Only
+                        // [a-z0-9_-] is accepted, so an odd state can never
+                        // reshape the URL.
+                        const std::string key = "\"state\":\"";
+                        size_t at = body.find(key);
+                        if (at == std::string::npos) {
+                          ESP_LOGW("art", "mode: no state in response; keeping '%s'", id(art_mode).c_str());
+                          return;
+                        }
+                        at += key.size();
+                        size_t end = body.find('"', at);
+                        std::string mode = body.substr(at, end == std::string::npos ? std::string::npos : end - at);
+                        bool ok = !mode.empty() && mode.size() < 32;
+                        for (char c : mode)
+                          if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-')) ok = false;
+                        if (!ok) {
+                          ESP_LOGW("art", "mode: rejecting state '%s'; keeping '%s'", mode.c_str(), id(art_mode).c_str());
+                          return;
+                        }
+                        id(art_mode) = mode;
+                        ESP_LOGI("art", "mode: %s", mode.c_str());
+                    - script.execute: fetch_manifest
+                on_error:
+                  then:
+                    - logger.log: "mode read failed; using last known mode"
+                    - script.execute: fetch_manifest
+
   - id: fetch_manifest
     then:
       - http_request.get:
-          url: "${ha_url}/${image_dir}/${manifest_file}"
+          url: !lambda |-
+            return std::string("${ha_url}/${image_dir}/") + (id(art_mode).empty() ? "" : id(art_mode) + "/") + "${manifest_file}";
           on_response:
             then:
               - lambda: |-
@@ -127,7 +195,8 @@ script:
           // then leave art_index one step back.
           if (id(art_direction) < 0)
             i = ((i - 2) % c + c) % c;
-          std::string url = std::string("${ha_url}/${image_dir}/") + id(art_list)[i];
+          std::string url = std::string("${ha_url}/${image_dir}/") +
+                            (id(art_mode).empty() ? "" : id(art_mode) + "/") + id(art_list)[i];
           ESP_LOGI("art", "showing %d/%d (dir %d): %s", i + 1, c, id(art_direction), url.c_str());
           id(art_image).set_url(url);
           id(art_image).update();

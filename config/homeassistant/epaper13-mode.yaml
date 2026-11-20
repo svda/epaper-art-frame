@@ -1,0 +1,32 @@
+# Home Assistant side of the 13.3" frame's mode toggle.
+#
+# 1. Add the helper (configuration.yaml, or Settings -> Devices & services -> Helpers ->
+#    Input select with the same entity id and options):
+
+input_select:
+  epaper13_mode:
+    name: E-Paper 13" mode
+    icon: mdi:image-frame
+    options:
+      - photos
+      - art
+      - gallery
+    initial: photos
+
+# 2. Put it on a dashboard, e.g. an entities card:
+#
+#      type: entities
+#      title: Art frame
+#      entities:
+#        - input_select.epaper13_mode
+#
+# The option names are folder names: the frame shows /local/epaper13-modes/<option>/, so an
+# option needs a matching folder under config/www/epaper13-modes/ on this host (see
+# apps/icloud/README.md for pushing one).
+#
+# Modes: photos = the "epaper photo" shared album; art = the "epaper art" shared album;
+# gallery = the Rijksmuseum prints.
+#
+# 3. The frame reads the state at its next wake (06:00, 12:00, 18:00, or a button press). It
+#    authenticates with a long-lived access token (profile -> Security), stored as `ha_auth`
+#    ("Bearer <token>") in config/esphome/devices/secrets.yaml.
