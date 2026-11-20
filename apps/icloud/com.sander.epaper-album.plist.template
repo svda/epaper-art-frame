@@ -3,11 +3,11 @@
 <plist version="1.0">
 <dict>
   <key>Label</key>
-  <string>com.sander.epaper-album</string>
+  <string>__LABEL__</string>
   <key>ProgramArguments</key>
   <array>
     <string>__BUN__</string>
-    <string>__SCRIPT__</string>
+    <string>__SCRIPT__</string>__ARGS__
   </array>
   <key>WorkingDirectory</key>
   <string>__WORKDIR__</string>

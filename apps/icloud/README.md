@@ -1,7 +1,7 @@
 # iCloud album sync tooling
 
-Mirrors a **Photos album** (configured via `ALBUM`; currently the shared album "epaper art
-frame") from the Mac's local Photos library into the frame's artwork folder, prepares each photo
+Mirrors a **Photos album** (configured via `ALBUM`; currently the shared album "epaper photo")
+from the Mac's local Photos library into the frame's artwork folder, prepares each photo
 to a 600×448 dithered PNG, and deploys them to the Home Assistant host. The device is unchanged.
 See [`../../specs/icloud-album-sync/SPEC.md`](../../specs/icloud-album-sync/SPEC.md).
 
@@ -37,26 +37,44 @@ Spectra 6 frame and `www/epaper13/`. It is passed through to `prepare.ts` and
 `manifest.ts`, so the prepared images match that panel's dimensions and palette. See
 [`../epaper/profiles.json`](../epaper/profiles.json).
 
-## 13" frame: art and photo modes
+## 13" frame: modes
 
-The 13.3" frame can show either the album photos or the Rijksmuseum art set. Each mode
-lives in its own folder under `www/epaper13-modes/`, and `bun apps/museum/src/set-mode.ts`
-publishes one into the live `www/epaper13/` folder and deploys it.
-
-After the one-time migration (`bun apps/museum/src/set-mode.ts --migrate`), refresh the 13"
-photos with the existing override and the 13" destination, then republish:
+The 13.3" frame shows one of several folders, chosen in Home Assistant
+(`input_select.epaper13_mode`, see [`../../config/homeassistant/epaper13-mode.yaml`](../../config/homeassistant/epaper13-mode.yaml)).
+Each mode lives locally in `www/epaper13-modes/<mode>/` and on the HA host in
+`config/www/epaper13-modes/<mode>/`. The frame reads the toggle on every wake and fetches
+`/local/epaper13-modes/<mode>/manifest.json`. A mode's sync pushes straight to its own folder:
 
 ```
 EPAPER_IMAGES=www/epaper13-modes/photos \
   bun apps/icloud/src/sync-album.ts --profile spectra6-133 \
-  --dest "$EPAPER13_DEST"
-bun apps/museum/src/set-mode.ts --refresh
+  --dest sander@192.168.1.10:/srv/home-assistant/config/www/epaper13-modes/photos/
 ```
 
-`--dest` is required: `apps/icloud/.env` points `EPAPER_DEST` at the 5.65" folder, and
-`push.ts` refuses a destination whose folder name does not match the profile's
-artwork folder. Running the sync without `EPAPER_IMAGES` writes the live folder directly
-and bypasses the modes; `set-mode.ts --status` shows the drift.
+(`gallery`, the Rijksmuseum set, is pushed the same way from `www/epaper13-modes/gallery`, and `art` by the section below.)
+`apps/museum/src/set-mode.ts` and the live `www/epaper13/` folder belong to the older
+scheme and no longer drive the 13" frame.
+
+## Second album: the 13" art mode
+
+A second shared album of artwork can sync on its own, into `www/epaper13-modes/art/`,
+separate from the `photos` album and the Rijksmuseum `gallery` set. It reuses the same tool with its
+own env file:
+
+```
+cp apps/icloud/art.env.example apps/icloud/art.env   # set EPAPER_IMAGES / EPAPER_DEST
+bun apps/icloud/src/sync-album.ts --config apps/icloud/art.env --dry-run
+bun apps/icloud/src/sync-album.ts --config apps/icloud/art.env
+```
+
+The sync pushes to `www/epaper13-modes/art/` on the HA host; select `art` in HA to show
+it (at the next wake). For a schedule, give the job its own label:
+
+```
+bun apps/icloud/src/sync-album.ts --print-plist --config apps/icloud/art.env \
+  --label com.sander.epaper-art > ~/Library/LaunchAgents/com.sander.epaper-art.plist
+launchctl load -w ~/Library/LaunchAgents/com.sander.epaper-art.plist
+```
 
 ## Schedule (launchd)
 
@@ -161,4 +179,5 @@ existing Home Assistant box; live "show now" device control; device firmware cha
 - `src/agent.ts` — launchd plist rendering
 - `com.sander.epaper-album.plist.template` — launchd template (rendered by `--print-plist`)
 - `test/` — bun test suite (synthetic Photos library, fakes for Photos.app and the host)
+- `art.env.example` — config for the second (art) album sync
 - `README.md` — this file

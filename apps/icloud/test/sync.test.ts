@@ -133,6 +133,18 @@ describe("deploy", () => {
     expect(calls[0]?.slice(0, 2)).toEqual(["--profile", "spectra6-133"]);
   });
 
+  test("pushes an explicit artwork folder so a per-mode folder is not the profile's", async () => {
+    const calls: string[][] = [];
+    await deploy("ha:/x/epaper13-modes/gallery", true, {
+      profile: "spectra6-133",
+      dir: "/art/gallery",
+      push: async (a) => void calls.push(a),
+    });
+    expect(calls).toEqual([
+      ["--profile", "spectra6-133", "--dir", "/art/gallery", "ha:/x/epaper13-modes/gallery"],
+    ]);
+  });
+
   test("requires a destination when something changed", async () => {
     await expect(deploy(undefined, true, { push: async () => {} })).rejects.toThrow("EPAPER_DEST");
   });
@@ -198,7 +210,7 @@ describe("sync-album CLI", () => {
     const result = await run(["--artwork-dir", dir, "--album", ALBUM, "--dest", "ha:/x/epaper"]);
     expect(result.code).toBe(0);
     expect(result.out).toBe("sync: prepared=1 kept=1 deleted=0\ndeploy: pushed to ha:/x/epaper");
-    expect(result.pushed).toEqual([["--profile", "acep565", "ha:/x/epaper"]]);
+    expect(result.pushed).toEqual([["--profile", "acep565", "--dir", dir, "ha:/x/epaper"]]);
     expect(pngs(dir)).toEqual(["u1.png"]);
   });
 
@@ -285,7 +297,7 @@ describe("sync-album CLI", () => {
     const config = join(tempDir(), "custom.env");
     writeFileSync(config, `ALBUM=${ALBUM}\nEPAPER_DEST='ha:/from/file/epaper'\n`);
     const result = await run(["--config", config, "--artwork-dir", dir]);
-    expect(result.pushed).toEqual([["--profile", "acep565", "ha:/from/file/epaper"]]);
+    expect(result.pushed).toEqual([["--profile", "acep565", "--dir", dir, "ha:/from/file/epaper"]]);
   });
 
   test("rejects unknown flags", async () => {

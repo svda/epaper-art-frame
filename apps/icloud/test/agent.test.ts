@@ -62,6 +62,23 @@ describe("renderPlist", () => {
     expect(path.split(":")).toContain("/bin");
   });
 
+  withPlutil("label and extra arguments are configurable", async () => {
+    const data = await parsePlist(
+      renderPlist(template(), {
+        ...vars,
+        label: "com.sander.epaper-gallery",
+        args: ["--config", "/a&b/gallery.env"],
+      }),
+    );
+    expect(data.Label).toBe("com.sander.epaper-gallery");
+    expect(data.ProgramArguments).toEqual([
+      "/opt/homebrew/bin/bun",
+      "/repo/apps/icloud/src/sync-album.ts",
+      "--config",
+      "/a&b/gallery.env",
+    ]);
+  });
+
   test("leaves no placeholders behind", () => {
     expect(renderPlist(template(), vars)).not.toContain("__");
   });
@@ -125,6 +142,26 @@ describe("sync-album --print-plist", () => {
     expect(text).toContain("apps/icloud/src/sync-album.ts</string>");
     expect(text).toContain("<integer>21600</integer>");
     expect(text).not.toContain("__");
+  });
+
+  test("--label and --config yield a second job with its own label and env file", async () => {
+    const { code, text } = await print([
+      "--print-plist",
+      "--label",
+      "com.sander.epaper-gallery",
+      "--config",
+      "/tmp/gallery.env",
+    ]);
+    expect(code).toBe(0);
+    expect(text).toContain("<string>com.sander.epaper-gallery</string>");
+    expect(text).toContain("<string>--config</string>");
+    expect(text).toContain("<string>/tmp/gallery.env</string>");
+  });
+
+  test("the default plist keeps the original label and no extra arguments", async () => {
+    const { text } = await print(["--print-plist"]);
+    expect(text).toContain("<string>com.sander.epaper-album</string>");
+    expect(text).not.toContain("--config");
   });
 
   test("--interval-h and SYNC_INTERVAL_H set the schedule", async () => {

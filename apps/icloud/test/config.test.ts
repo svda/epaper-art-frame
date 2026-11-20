@@ -32,6 +32,13 @@ describe("resolveConfig", () => {
     expect(cfg.dest).toBe("ha:/cfg/www/epaper");
   });
 
+  test("artworkOverride is set only when the artwork folder is given explicitly", () => {
+    expect(resolve({}).artworkOverride).toBeUndefined();
+    expect(resolve({ envFile: { EPAPER_IMAGES: "/art/gallery" } }).artworkOverride).toBe(
+      "/art/gallery",
+    );
+  });
+
   test("the env file is used when the environment is silent", () => {
     const cfg = resolve({ envFile: { ALBUM: "Trips", PHOTOS_LIBRARY: "/lib.photoslibrary" } });
     expect(cfg.album).toBe("Trips");

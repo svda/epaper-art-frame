@@ -9,7 +9,11 @@ export interface PlistVars {
   stdout: string;
   stderr: string;
   intervalH: number;
+  label?: string;
+  args?: string[];
 }
+
+export const DEFAULT_LABEL = "com.sander.epaper-album";
 
 function xmlEscape(text: string): string {
   return text
@@ -21,7 +25,10 @@ function xmlEscape(text: string): string {
 
 // Fill the launchd template for this machine (absolute paths required).
 export function renderPlist(template: string, vars: PlistVars): string {
+  const args = (vars.args ?? []).map((a) => `\n    <string>${xmlEscape(a)}</string>`).join("");
   return template
+    .replace("__LABEL__", xmlEscape(vars.label ?? DEFAULT_LABEL))
+    .replace("__ARGS__", args)
     .replace("__BUN__", xmlEscape(vars.bun))
     .replace("__SCRIPT__", xmlEscape(vars.script))
     .replace("__WORKDIR__", xmlEscape(vars.workdir))

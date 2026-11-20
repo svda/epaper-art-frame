@@ -1,3 +1,5 @@
 .env
 sync.log
 sync.err.log
+*.env
+!.env.example

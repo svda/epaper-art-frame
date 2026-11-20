@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { expandUser, main, parseArgs, readEnvFile, repoRoot, UsageError } from "@frame/cli";
 import { defaultProfileId, loadProfile, manifestMain, pushMain } from "@frame/epaper";
 import { PLIST_TEMPLATE, renderPlist, resolveBunPath } from "./agent.ts";
@@ -28,6 +28,7 @@ type RunCli = (argv: string[]) => Promise<unknown>;
 
 export interface Config {
   artworkDir: string;
+  artworkOverride?: string;
   dest?: string;
   library?: string;
   album?: string;
@@ -80,6 +81,7 @@ export function resolveConfig(
   const artwork = pick(args.artworkDir, env, envFile, "EPAPER_IMAGES") as string | undefined;
   const library = pick(args.library, env, envFile, "PHOTOS_LIBRARY") as string | undefined;
   return {
+    artworkOverride: artwork ? expandUser(artwork) : undefined,
     artworkDir: artwork ? expandUser(artwork) : profile ? resolvedProfile.artwork : defaultArtwork,
     dest: pick(args.dest, env, envFile, "EPAPER_DEST") as string | undefined,
     library: library ? expandUser(library) : undefined,
@@ -141,12 +143,13 @@ export function manifestWriter(
 export async function deploy(
   dest: string | undefined,
   changed: boolean,
-  deps: { profile?: string; push?: RunCli } = {},
+  deps: { profile?: string; dir?: string; push?: RunCli } = {},
 ): Promise<void> {
   if (!changed) return;
   if (!dest) throw new Error("no deploy destination configured (set EPAPER_DEST or --dest)");
   const push = deps.push ?? ((argv) => pushMain(argv, { out: () => {} }));
-  await push(["--profile", deps.profile || defaultProfileId(), dest]);
+  const dir = deps.dir ? ["--dir", deps.dir] : [];
+  await push(["--profile", deps.profile || defaultProfileId(), ...dir, dest]);
 }
 
 const USAGE = `usage: sync-album.ts [options]
@@ -163,6 +166,7 @@ options:
   --album NAME       Photos album name to mirror (default: $ALBUM)
   --interval-h N     launchd interval hours (default: ${DEFAULT_INTERVAL_H})
   --config FILE      env file (default: ${DEFAULT_ENV_FILE})
+  --label LABEL      launchd label for --print-plist (default: com.sander.epaper-album)
   --print-plist      print a launchd plist for this machine and exit (do not run the sync)
   -n, --dry-run      show what would happen; write nothing
   -h, --help         show this help`;
@@ -194,6 +198,7 @@ export async function syncAlbumMain(argv: string[], deps: SyncAlbumDeps = {}): P
         album: { type: "string" },
         "interval-h": { type: "string" },
         config: { type: "string" },
+        label: { type: "string" },
         "print-plist": { type: "boolean" },
         "dry-run": { type: "boolean", short: "n" },
       },
@@ -232,6 +237,8 @@ export async function syncAlbumMain(argv: string[], deps: SyncAlbumDeps = {}): P
         stdout: join(ICLOUD_DIR, "sync.log"),
         stderr: join(ICLOUD_DIR, "sync.err.log"),
         intervalH: cfg.intervalH,
+        label: values.label,
+        args: values.config ? ["--config", resolve(expandUser(values.config))] : [],
       }).trimEnd(),
     );
     return 0;
@@ -261,7 +268,11 @@ export async function syncAlbumMain(argv: string[], deps: SyncAlbumDeps = {}): P
   if (!cfg.dryRun) {
     const changed = result.deleted.length > 0 || result.copied > 0;
     try {
-      await deploy(cfg.dest, changed, { profile: cfg.profile, push: deps.push });
+      await deploy(cfg.dest, changed, {
+        profile: cfg.profile,
+        dir: cfg.artworkOverride,
+        push: deps.push,
+      });
     } catch (error) {
       err(`error: deploy failed: ${(error as Error).message}`);
       return 1;
