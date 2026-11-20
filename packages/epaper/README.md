@@ -11,7 +11,7 @@ in that file — not an `if` in a script.
 |---|---|---|---|---|---|
 | `acep565` **(default)** | Waveshare 5.65" 7-colour ACeP | 600×448 | `palette-acep7.png` (7) | `www/epaper/` | `/local/epaper/` |
 | `spectra6-133` | Seeed EE02 + 13.3" Spectra 6, landscape | 1600×1200 | `palette-spectra6.png` (6) | `www/epaper13/` | `/local/epaper13/` |
-| `spectra6-133-art` | Same panel, art mode (no pre-filter) | 1600×1200 | `palette-spectra6.png` (6) | `www/epaper13-modes/art/` | `/local/epaper13/` |
+| `spectra6-133-art` | Same panel, Rijksmuseum gallery mode (no pre-filter) | 1600×1200 | `palette-spectra6.png` (6) | `www/epaper13-modes/gallery/` | `/local/epaper13/` |
 
 ```
 bun packages/epaper/src/profile.ts --list                  # every profile

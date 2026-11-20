@@ -1,7 +1,7 @@
 # Museum art tooling
 
-Resolves a **Rijksstudio set**, renders each object as a full-bleed 1600×1200 palette-only PNG, and mirrors the result into the 13.3" frame's art mode folder.
-`set-mode.ts` publishes either the art or the photo set into the live folder and deploys
+Resolves a **Rijksstudio set**, renders each object as a full-bleed 1600×1200 palette-only PNG, and mirrors the result into the 13.3" frame's `gallery` mode folder.
+`set-mode.ts` publishes one mode into the live folder and deploys
 it. The device is unchanged.
 
 See [`../../specs/print-wall/SPEC.md`](../../specs/print-wall/SPEC.md).
@@ -21,7 +21,7 @@ tool fetches whatever is in the set, in the set's order.
 
 2. Validate: `bun apps/museum/src/sync-prints.ts --dry-run`
 3. Sync: `EPAPER13_DEST=server:/srv/home-assistant/config/www/epaper13/ bun apps/museum/src/sync-prints.ts`
-4. Show: `bun apps/museum/src/set-mode.ts art` if the frame is not already in art mode.
+4. Show: select `gallery` in Home Assistant (`input_select.epaper13_mode`).
 
 The set page itself is fetched live on every run, so a newly added object appears on the
 next sync. Object metadata and images stay cached (they are immutable by URL);
@@ -39,15 +39,15 @@ bun apps/museum/src/sync-prints.ts --dry-run
 # Override the configured set
 bun apps/museum/src/sync-prints.ts --set epaper--aa3048ce-24d5-437f-b1ae-08df3f4239e6
 
-# The one command: fetch, render, mirror; deploy if art mode is active.
+# The one command: fetch, render, mirror; deploy if gallery mode is active.
 # The deploy needs EPAPER13_DEST, exactly as set-mode.ts does.
 EPAPER13_DEST=server:/srv/home-assistant/config/www/epaper13/ \
   bun apps/museum/src/sync-prints.ts
 
 # Switch the 13" frame (publish + deploy); preview; status; republish the active mode
-EPAPER13_DEST=server:/srv/home-assistant/config/www/epaper13/ bun apps/museum/src/set-mode.ts art
+EPAPER13_DEST=server:/srv/home-assistant/config/www/epaper13/ bun apps/museum/src/set-mode.ts gallery
 bun apps/museum/src/set-mode.ts photos
-bun apps/museum/src/set-mode.ts --dry-run art
+bun apps/museum/src/set-mode.ts --dry-run gallery
 bun apps/museum/src/set-mode.ts --status
 bun apps/museum/src/set-mode.ts --refresh
 
@@ -74,16 +74,23 @@ bun apps/museum/test/record-fixtures.ts
 
 ## Modes
 
+> **Superseded for the 13" frame.** The frame now picks its folder from Home Assistant
+> (`input_select.epaper13_mode`) and reads `www/epaper13-modes/<mode>/` on the HA host directly; see
+> the root README, "13.3" frame modes". Push the gallery with
+> `bun packages/epaper/src/push.ts --profile spectra6-133 --dir www/epaper13-modes/gallery sander@192.168.1.10:/srv/home-assistant/config/www/epaper13-modes/gallery/`.
+> `set-mode.ts` and the live `www/epaper13/` folder below describe the older scheme.
+
 Each mode is a folder under `www/epaper13-modes/`:
 
 ```
-www/epaper13-modes/art/      ← the museum sync writes here (.managed.json)
+www/epaper13-modes/gallery/  ← the museum sync writes here (.managed.json)
 www/epaper13-modes/photos/   ← the album sync writes here
-www/epaper13-modes/ACTIVE    ← "art" or "photos"
+www/epaper13-modes/art/      ← the "epaper art" album sync writes here (see apps/icloud/README.md)
+www/epaper13-modes/ACTIVE    ← "art", "photos" or "gallery"
 www/epaper13/                ← live folder; only set-mode.ts writes here
 ```
 
-`set-mode.ts art|photos` copies that mode's PNGs into the live folder, regenerates the
+`set-mode.ts art|photos|gallery` copies that mode's PNGs into the live folder, regenerates the
 manifest, records `ACTIVE`, and deploys. `--refresh` republishes whichever mode is active
 without changing it. `--no-deploy` publishes and records but skips the push.
 
@@ -119,10 +126,10 @@ The prefix is three digits, so a set with more than 999 objects would sort wrong
 
 | Symptom | Cause / fix |
 |---|---|
-| `EPAPER13_DEST is not set` | Export it, or pass it inline: `EPAPER13_DEST=host:/path bun apps/museum/src/set-mode.ts art` |
+| `EPAPER13_DEST is not set` | Export it, or pass it inline: `EPAPER13_DEST=host:/path bun apps/museum/src/set-mode.ts gallery` |
 | `Rijksstudio set '...' is empty or not found` | Check the set ID and that the set has items |
-| `mode 'art' has no PNGs` | Run `sync-prints.ts` first; the art folder is empty |
-| `no ACTIVE mode recorded` | Run `set-mode.ts art` or `set-mode.ts photos` once |
+| `mode 'gallery' has no PNGs` | Run `sync-prints.ts` first; the gallery folder is empty |
+| `no ACTIVE mode recorded` | Run `set-mode.ts gallery` or `set-mode.ts photos` once |
 | A stale object stays on the wall | Remove it from `prints.toml` and re-run `sync-prints.ts`; the mirror deletes it |
 | The API rate-limits | The fetcher retries 429/5xx with backoff and caches every response under `.cache/` |
 | `--refresh` shows the wrong set | Check `set-mode.ts --status`; `ACTIVE` names the mode being republished |

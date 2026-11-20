@@ -42,7 +42,7 @@ describe("profiles table", () => {
     const photo = loadProfile("spectra6-133");
     expect([art.width, art.height]).toEqual([photo.width, photo.height]);
     expect(art.palette).toBe(photo.palette);
-    expect(art.artwork.endsWith("www/epaper13-modes/art")).toBe(true);
+    expect(art.artwork.endsWith("www/epaper13-modes/gallery")).toBe(true);
     expect(art.artwork).not.toBe(photo.artwork);
   });
 

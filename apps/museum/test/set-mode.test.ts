@@ -77,6 +77,15 @@ describe("set-mode (ported from set_mode.sh)", () => {
     expect(result.out).toContain("note: the frame keeps one rotation counter across modes");
   });
 
+  rsync("switching to gallery publishes the shared-album artwork", async () => {
+    const root = makeTree();
+    touch(join(root, "www/epaper13-modes/gallery/g.png"));
+    const result = await setMode(root, ["gallery"]);
+    expect(result.code).toBe(0);
+    expect(live(root)).toEqual([".gitignore", "g.png", "manifest.json"]);
+    expect(readFileSync(active(root), "utf8")).toBe("gallery\n");
+  });
+
   rsync("switching to photos replaces the art", async () => {
     const root = makeTree();
     expect((await setMode(root, ["art"])).code).toBe(0);
@@ -148,7 +157,12 @@ describe("set-mode (ported from set_mode.sh)", () => {
     await setMode(root, ["art"]);
     const result = await setMode(root, ["--status"]);
     expect(result.code).toBe(0);
-    expect(result.out.split("\n")).toEqual(["active: art", "art: 1 PNG(s)", "photos: 1 PNG(s)"]);
+    expect(result.out.split("\n")).toEqual([
+      "active: art",
+      "art: 1 PNG(s)",
+      "photos: 1 PNG(s)",
+      "gallery: 0 PNG(s)",
+    ]);
   });
 
   test("--status with nothing recorded says none", async () => {

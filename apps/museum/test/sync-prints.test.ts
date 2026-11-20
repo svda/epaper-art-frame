@@ -271,7 +271,7 @@ describe("sync", () => {
         artDir: join(dir, "art"),
         render: write("x"),
         regenerateManifest: async () => {},
-        active: "art" as string | undefined,
+        active: "gallery" as string | undefined,
         deploy: true,
         out: (l: string) => lines.push(l),
         ...over,
@@ -279,12 +279,12 @@ describe("sync", () => {
     };
   }
 
-  test("deploys when art is the active mode", async () => {
+  test("deploys when gallery is the active mode", async () => {
     const calls: string[] = [];
     const { args: a, lines } = args({ deployFn: async () => void calls.push("refresh") });
     expect(await sync(a)).toBe(0);
     expect(calls).toEqual(["refresh"]);
-    expect(lines).toContain("deploy: refreshed art mode");
+    expect(lines).toContain("deploy: refreshed gallery mode");
   });
 
   test("reports a deploy failure without throwing and exits 1", async () => {
@@ -313,7 +313,7 @@ describe("sync", () => {
     );
   });
 
-  test("--no-deploy stages even when art is active", async () => {
+  test("--no-deploy stages even when gallery is active", async () => {
     const calls: string[] = [];
     const { args: a, lines } = args({ deploy: false, deployFn: async () => void calls.push("x") });
     await sync(a);

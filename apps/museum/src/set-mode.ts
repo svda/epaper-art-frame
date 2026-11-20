@@ -12,7 +12,7 @@ import {
 import { manifestMain, pushMain } from "@frame/epaper";
 
 const PROFILE = "spectra6-133";
-const MODES = ["art", "photos"];
+const MODES = ["art", "photos", "gallery"];
 const NO_DEST =
   "EPAPER13_DEST is not set (e.g. EPAPER13_DEST=server:/srv/home-assistant/config/www/epaper13/)";
 
@@ -160,12 +160,12 @@ class Switcher {
   }
 }
 
-const USAGE = `usage: set-mode.ts [options] art|photos
+const USAGE = `usage: set-mode.ts [options] art|photos|gallery
        set-mode.ts [options] --refresh
        set-mode.ts [options] --migrate
        set-mode.ts --status
 
-Publish one mode (art or photos) into the live 13" folder and deploy it.
+Publish one mode (art, photos or gallery) into the live 13" folder and deploy it.
 
 options:
   -n, --dry-run   show what would change, then stop
@@ -202,7 +202,8 @@ export async function setModeMain(argv: string[], deps: SetModeDeps = {}): Promi
   }
   if (values.refresh) {
     const active = readActive(switcher.modes);
-    if (!active) throw new Error("no ACTIVE mode recorded; run set-mode.ts art|photos first");
+    if (!active)
+      throw new Error("no ACTIVE mode recorded; run set-mode.ts art|photos|gallery first");
     await switcher.publish(active);
     return 0;
   }

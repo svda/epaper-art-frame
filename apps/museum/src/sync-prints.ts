@@ -24,7 +24,7 @@ const MANAGED_NAME = ".managed.json";
 const DEFAULT_CONFIG = join(MUSEUM_DIR, "prints.toml");
 const DEFAULT_CACHE = join(MUSEUM_DIR, ".cache");
 const MODES_DIR = join(repoRoot(), "www", "epaper13-modes");
-const ART_DIR = join(MODES_DIR, "art");
+const ART_DIR = join(MODES_DIR, "gallery");
 
 type Out = (line: string) => void;
 type Result = Print | Skip;
@@ -107,7 +107,7 @@ function isFile(path: string): boolean {
   }
 }
 
-// Render into a staging dir, then mirror the art folder and write the manifest.
+// Render into a staging dir, then mirror the gallery folder and write the manifest.
 export async function applyArtwork(
   prints: { index: number; item: Print }[],
   artDir: string,
@@ -215,22 +215,22 @@ export async function sync(args: SyncArgs): Promise<number> {
   );
   for (const [number, error] of result.failures) out(`  failed ${number}: ${error}`);
 
-  if (args.active === "art" && args.deploy) {
+  if (args.active === "gallery" && args.deploy) {
     try {
       await (args.deployFn ?? refreshActive)();
     } catch (error) {
       if (!(error instanceof DeployError)) throw error;
       out(
-        `deploy failed: ${error.cmd.join(" ")} exited ${error.code} (art is staged in ${args.artDir})`,
+        `deploy failed: ${error.cmd.join(" ")} exited ${error.code} (gallery is staged in ${args.artDir})`,
       );
       out("fix the error above, then run bun apps/museum/src/set-mode.ts --refresh");
       return 1;
     }
-    out("deploy: refreshed art mode");
+    out("deploy: refreshed gallery mode");
   } else {
     out(
-      `art staged (${prints.length} objects); active mode is ${args.active ?? "none"} ` +
-        "— run set-mode.ts art to show them",
+      `gallery staged (${prints.length} objects); active mode is ${args.active ?? "none"} ` +
+        "— run set-mode.ts gallery to show them",
     );
   }
   return result.failures.length > 0 ? 1 : 0;
@@ -238,14 +238,14 @@ export async function sync(args: SyncArgs): Promise<number> {
 
 const USAGE = `usage: sync-prints.ts [options]
 
-Resolve a Rijksstudio set, render it, mirror the art folder, and deploy if active.
+Resolve a Rijksstudio set, render it, mirror the gallery folder, and deploy if active.
 
 options:
   --config PATH   config file (default: apps/museum/prints.toml)
   --set ID        override the configured set id
   --dry-run       resolve and report only; render nothing
   --refresh       bypass the local cache
-  --no-deploy     stage the art without refreshing the live folder
+  --no-deploy     stage the gallery without refreshing the live folder
   -h, --help      show this help`;
 
 export interface SyncPrintsDeps {
