@@ -43,8 +43,8 @@ voltage, last image, WiFi). It never directs the device.
 |---|---|
 | `config/esphome/` | Device firmware (ESPHome YAML). `common/` holds the shared packages — `base.yaml` (api/ota/wifi/logger) and `art-frame.yaml` (the fetch→render→sleep pipeline); `devices/` holds one file per flashable config, the deployed frames plus the bring-up aids. `devices/secrets.yaml` is git-ignored. |
 | `packages/epaper/` | Image pipeline (Bun/TypeScript): `prepare.ts` (HEIC/JPEG → 600×448 7-colour dithered PNG), `manifest.ts` (manifest writer), `push.ts` (deploy to HA). See [`packages/epaper/README.md`](packages/epaper/README.md). |
-| `apps/icloud/` | Automatic sync of a Photos album (the shared album "epaper art frame") from the Mac's Photos library. See [`apps/icloud/README.md`](apps/icloud/README.md). |
-| `apps/museum/` | Rijksmuseum print wall for the 13" frame: Rijksstudio set → PNGs, plus `set-mode` to switch between art and photos. See [`apps/museum/README.md`](apps/museum/README.md). |
+| `apps/icloud/` | Automatic sync of a Photos album (the shared album "epaper photo") from the Mac's Photos library. See [`apps/icloud/README.md`](apps/icloud/README.md). |
+| `apps/museum/` | Rijksmuseum print wall for the 13" frame: Rijksstudio set → PNGs, plus `set-mode` to switch between modes. See [`apps/museum/README.md`](apps/museum/README.md). |
 | `packages/cli/` | `@frame/cli`: shared helpers (argument parsing, subprocesses, env files, exit codes) used by the tools above. |
 | `www/epaper/` | Artwork folder: prepared images + generated `manifest.json`. Images and the manifest are git-ignored. |
 | `specs/` | Specs and task lists: [`epaper-art-frame`](specs/epaper-art-frame/SPEC.md) (device), [`icloud-album-sync`](specs/icloud-album-sync/SPEC.md) (source), [`wooden-frame`](specs/wooden-frame/SPEC.md) (enclosure), [`ee02-13in-spectra6`](specs/ee02-13in-spectra6/SPEC.md) (second frame + multi-device support). |
@@ -140,8 +140,8 @@ bun run format         # biome check --write
 | `bun packages/epaper/src/manifest.ts` | Regenerate `manifest.json` (`--check`, `--prepare`) |
 | `bun packages/epaper/src/push.ts user@host:/path/` | Deploy manifest + images to Home Assistant |
 | `bun apps/icloud/src/sync-album.ts` | Mirror the Photos album, then deploy (`--dry-run`, `--print-plist`) |
-| `bun apps/museum/src/sync-prints.ts` | Rijksstudio set → art-mode PNGs (`--dry-run`) |
-| `bun apps/museum/src/set-mode.ts art\|photos` | Switch the 13" frame's mode (`--status`, `--refresh`, `--migrate`) |
+| `bun apps/museum/src/sync-prints.ts` | Rijksstudio set → gallery-mode PNGs (`--dry-run`) |
+| `bun apps/museum/src/set-mode.ts art\|photos\|gallery` | Legacy mode switch (superseded by the HA toggle; see "13.3" frame modes") |
 | `bun apps/museum/src/print.ts IMG OUT` | Render one print |
 
 Each command takes `-h`/`--help`. Per-tool details are in the READMEs under `apps/` and `packages/`. Every package also has its own
@@ -166,6 +166,31 @@ bun packages/epaper/src/push.ts user@host:/path/to/config/www/epaper/
 On-device quantisation is not used: images are pre-dithered to the panel's exact 7-colour
 palette (`packages/epaper/palette-acep7.png`) because raw RGB bands badly on photos. The
 device cycles the manifest round-robin via an index persisted across deep-sleep reboots.
+
+## 13.3" frame modes
+
+The 13.3" frame shows one of three artwork folders, chosen in Home Assistant with
+`input_select.epaper13_mode`. Change it on a dashboard; the frame reads it on its next wake
+(06:00, 12:00, 18:00) or when you press a button, so the new mode is not instant.
+
+| Mode | Content | Source | Local folder |
+|---|---|---|---|
+| `photos` | Personal photos | Shared album "epaper photo", `apps/icloud` (`.env`) | `www/epaper13-modes/photos/` |
+| `art` | Artwork | Shared album "epaper art", `apps/icloud` (`art.env`) | `www/epaper13-modes/art/` |
+| `gallery` | Rijksmuseum prints | `apps/museum/src/sync-prints.ts` | `www/epaper13-modes/gallery/` |
+
+Each folder is pushed to `config/www/epaper13-modes/<mode>/` on the HA host, and the frame fetches
+`/local/epaper13-modes/<mode>/manifest.json`. If the mode can't be read, it keeps the last one it
+knew (`photos` before the first read).
+
+Setup:
+
+1. Home Assistant: add the helper from [`config/homeassistant/epaper13-mode.yaml`](config/homeassistant/epaper13-mode.yaml)
+   (the package is installed as `packages/epaper/epaper.yaml`; a new package needs an HA restart).
+2. Firmware: `ha_auth: "Bearer <long-lived token>"` in `config/esphome/devices/secrets.yaml`
+   (HA profile → Security), then flash the 13" frame. See
+   [`config/esphome/common/mode-select.yaml`](config/esphome/common/mode-select.yaml).
+3. Push each mode's folder; the commands are in [`apps/icloud/README.md`](apps/icloud/README.md).
 
 ## iCloud album sync
 
