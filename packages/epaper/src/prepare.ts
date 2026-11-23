@@ -1,4 +1,5 @@
-import { existsSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import {
   exec as defaultExec,
@@ -8,6 +9,7 @@ import {
   runOrThrow,
   UsageError,
 } from "@frame/cli";
+import { epdDither } from "./epd.ts";
 import { type Dither, loadProfile, type Profile } from "./profile.ts";
 
 export interface PrepareOptions {
@@ -21,7 +23,7 @@ export interface PrepareOptions {
 
 const DITHER_METHODS: readonly string[] = ["FloydSteinberg", "Riemersma", "None"];
 
-export function magickArgs(input: string, output: string, opts: PrepareOptions): string[] {
+function sourceArgs(input: string, opts: PrepareOptions, preFilter: string[]): string[] {
   const { profile } = opts;
   const geometry = `${profile.width}x${profile.height}`;
   const resize = opts.fit
@@ -33,8 +35,21 @@ export function magickArgs(input: string, output: string, opts: PrepareOptions):
     "-colorspace",
     "sRGB",
     ...(opts.rotate ? ["-rotate", "90"] : []),
-    ...profile.preFilter,
+    ...preFilter,
     ...resize,
+  ];
+}
+
+// The epdoptimize backend only needs the photo oriented and sized; tone mapping
+// and dithering happen in the library.
+export function resizeArgs(input: string, output: string, opts: PrepareOptions): string[] {
+  return [...sourceArgs(input, opts, []), "-depth", "8", output];
+}
+
+export function magickArgs(input: string, output: string, opts: PrepareOptions): string[] {
+  const { profile } = opts;
+  return [
+    ...sourceArgs(input, opts, profile.preFilter),
     "-dither",
     opts.dither ?? profile.dither,
     "-remap",
@@ -52,16 +67,23 @@ function defaultOutput(input: string, dir: string): string {
   return join(dir, `${dot === -1 ? name : name.slice(0, dot)}.png`);
 }
 
+export type EpdRunner = typeof epdDither;
+
 export async function prepareImage(
   input: string,
   opts: PrepareOptions,
   run: Exec = defaultExec,
+  epd: EpdRunner = epdDither,
 ): Promise<string> {
   const { profile } = opts;
-  if (profile.backend !== "magick") {
+  if (profile.backend !== "magick" && profile.backend !== "epdoptimize") {
     throw new UsageError(
-      `profile '${profile.id}' uses backend '${profile.backend}'; only 'magick' is supported`,
+      `profile '${profile.id}' uses backend '${profile.backend}'; ` +
+        `only 'magick' and 'epdoptimize' are supported`,
     );
+  }
+  if (profile.backend === "epdoptimize" && opts.dither === "Riemersma") {
+    throw new UsageError("the epdoptimize backend supports --dither FloydSteinberg or None");
   }
   if (!existsSync(profile.palette)) throw new Error(`palette not found: ${profile.palette}`);
 
@@ -71,7 +93,25 @@ export async function prepareImage(
     if (!existsSync(dir)) throw new Error(`output folder not found: ${dir}`);
     output = defaultOutput(input, dir);
   }
-  await runOrThrow(["magick", ...magickArgs(input, output, opts)], undefined, run);
+  if (profile.backend === "magick") {
+    await runOrThrow(["magick", ...magickArgs(input, output, opts)], undefined, run);
+    return output;
+  }
+
+  const work = mkdtempSync(join(tmpdir(), "epd-"));
+  try {
+    const resized = join(work, "resized.png");
+    await runOrThrow(["magick", ...resizeArgs(input, resized, opts)], undefined, run);
+    await epd(
+      resized,
+      output,
+      profile.width,
+      profile.height,
+      opts.dither === "None" ? "quantizationOnly" : "errorDiffusion",
+    );
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
   return output;
 }
 
@@ -95,6 +135,7 @@ Requires ImageMagick 7 ("magick") built with HEIC support.`;
 
 export interface PrepareDeps {
   exec?: Exec;
+  epd?: EpdRunner;
   out?: (line: string) => void;
   env?: Record<string, string | undefined>;
 }
@@ -135,10 +176,11 @@ export async function prepareMain(argv: string[], deps: PrepareDeps = {}): Promi
       dither,
     },
     deps.exec,
+    deps.epd,
   );
   out(
     `wrote ${written} (${profile.width}x${profile.height}, ${profile.colours}-colour dithered, ` +
-      `profile=${profile.id}, backend=magick, dither=${dither})`,
+      `profile=${profile.id}, backend=${profile.backend}, dither=${dither})`,
   );
   return 0;
 }

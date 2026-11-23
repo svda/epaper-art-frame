@@ -22,19 +22,19 @@
       "palette": "palette-spectra6.png",
       "artwork": "www/epaper13",
       "ha_dir": "local/epaper13",
-      "backend": "magick",
-      "pre_filter": "-modulate 95,160 -sigmoidal-contrast 4,50%",
+      "backend": "epdoptimize",
+      "pre_filter": "",
       "dither": "FloydSteinberg"
     },
     "spectra6-133-art": {
-      "description": "Spectra 6 13.3\" (1600x1200) — Rijksmuseum gallery mode, no pre_filter",
+      "description": "Spectra 6 13.3\" (1600x1200) — Rijksmuseum gallery and art modes, epdoptimize",
       "width": 1600,
       "height": 1200,
       "colours": 6,
       "palette": "palette-spectra6.png",
       "artwork": "www/epaper13-modes/gallery",
       "ha_dir": "local/epaper13",
-      "backend": "magick",
+      "backend": "epdoptimize",
       "pre_filter": "",
       "dither": "FloydSteinberg"
     }

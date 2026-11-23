@@ -8,7 +8,7 @@ import {
   runOrThrow,
   UsageError,
 } from "@frame/cli";
-import { loadProfile, prepareImage } from "@frame/epaper";
+import { type EpdRunner, loadProfile, prepareImage } from "@frame/epaper";
 
 const PROFILE = "spectra6-133-art";
 const WIDTH = 1600;
@@ -53,6 +53,7 @@ export async function compose(source: string, out: string, run: Exec = defaultEx
 
 export interface RenderOptions {
   exec?: Exec;
+  epd?: EpdRunner;
   prepare?: Prepare;
 }
 
@@ -62,7 +63,12 @@ export async function render(source: string, out: string, opts: RenderOptions = 
   const prepare: Prepare =
     opts.prepare ??
     ((composed, output) =>
-      prepareImage(composed, { profile: loadProfile(PROFILE, { env: {} }), output }, run));
+      prepareImage(
+        composed,
+        { profile: loadProfile(PROFILE, { env: {} }), output },
+        run,
+        opts.epd,
+      ));
   const composed = withSuffix(out, ".composed.png");
   await compose(source, composed, run);
   await prepare(composed, out);

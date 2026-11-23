@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync } fro
 import { tmpdir } from "node:os";
 import { basename, dirname, extname, join } from "node:path";
 import { exec as defaultExec, type Exec, runOrThrow } from "@frame/cli";
-import { loadProfile, prepareImage } from "@frame/epaper";
+import { type EpdRunner, loadProfile, prepareImage } from "@frame/epaper";
 import type { Photo } from "./photo-source.ts";
 
 // ImageMagick cannot decode camera RAW without a delegate; macOS `sips` can, so RAW exports are
@@ -64,6 +64,7 @@ async function maybeConvertRaw(src: string, exportDir: string, run: Exec): Promi
 
 export interface PrepareOneDeps {
   exec?: Exec;
+  epd?: EpdRunner;
   exportFn?: ExportFn;
   profile?: string;
 }
@@ -82,7 +83,7 @@ export async function prepareOne(
     if (!first) throw new Error(`export produced no file for ${photo.uuid}`);
     const src = await maybeConvertRaw(first, exportDir, run);
     const profile = loadProfile(deps.profile, { env: {} });
-    await prepareImage(src, { profile, outDir: dirname(dest), output: dest }, run);
+    await prepareImage(src, { profile, outDir: dirname(dest), output: dest }, run, deps.epd);
   } finally {
     rmSync(exportDir, { recursive: true, force: true });
   }

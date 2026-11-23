@@ -9,7 +9,7 @@ import {
 import { extname, join, resolve } from "node:path";
 import { type Exec, expandUser, main, parseArgs, UsageError } from "@frame/cli";
 import { escapeNonAscii } from "./json.ts";
-import { prepareMain } from "./prepare.ts";
+import { type EpdRunner, prepareMain } from "./prepare.ts";
 import { defaultProfileId, loadProfile, resolveRaw } from "./profile.ts";
 
 const IMAGE_EXTS = new Set([".png", ".jpg", ".jpeg"]);
@@ -89,6 +89,7 @@ The folder defaults to the profile's artwork folder and can be overridden with
 
 export interface ManifestDeps {
   exec?: Exec;
+  epd?: EpdRunner;
   out?: (line: string) => void;
   err?: (line: string) => void;
   env?: Env;
@@ -126,6 +127,7 @@ export async function manifestMain(argv: string[], deps: ManifestDeps = {}): Pro
     for (const name of heics) {
       await prepareMain(["--profile", profileName, join(folder, name)], {
         exec: deps.exec,
+        epd: deps.epd,
         out,
         env,
       });

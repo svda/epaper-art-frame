@@ -9,6 +9,8 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
-    "@frame/cli": "workspace:*"
+    "@frame/cli": "workspace:*",
+    "canvas": "3.2.3",
+    "epdoptimize": "1.4.1"
   }
 }

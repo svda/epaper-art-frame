@@ -152,7 +152,8 @@ describe("prepareOne", () => {
     const { calls, exec } = fakeExec();
     await prepareOne(photo(), setup(), {
       exec,
-      profile: "spectra6-133",
+      epd: async () => {},
+      profile: "spectra6-133-art",
       exportFn: async (_p, dir) => [join(dir, "a.jpg")],
     });
     expect(calls.find((c) => c[0] === "magick")).toContain("1600x1200^");

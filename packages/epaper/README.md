@@ -50,7 +50,14 @@ bun packages/epaper/src/prepare.ts --profile spectra6-133 ~/Downloads/IMG_1234.H
 
 Converts, crops to the profile's dimensions and dithers to its palette, writing
 the PNG into that profile's artwork folder. Requires ImageMagick 7 (`magick`)
-built with HEIC support; no other installs.
+built with HEIC support.
+
+A profile's `backend` picks the dithering engine. `magick` (the 5.65" frame) dithers with ImageMagick against the pure palette, after the
+profile's `pre_filter`. `epdoptimize` (`spectra6-133` and `spectra6-133-art`) has ImageMagick only orient
+and size the photo, then runs the [epdoptimize](https://github.com/paperlesspaper/epdoptimize)
+library with its `vivid` preset (saturation boost, gentle S-curve) against Spectra 6's
+measured colours, and maps back to the device colours. It needs `canvas` (installed with
+`bun install`) and does not use `pre_filter`. Tune it in `src/epd.ts`.
 
 Options:
 
@@ -58,7 +65,8 @@ Options:
 - `--out-dir DIR` — where to write the PNG (default: `$EPAPER_IMAGES`, or the profile's artwork folder)
 - `--fit` — fit inside the panel with a white border instead of centre-cropping
 - `--rotate` — rotate 90° first (portrait photos, or mounting the panel rotated)
-- `--dither FloydSteinberg|Riemersma|None` — default `FloydSteinberg`
+- `--dither FloydSteinberg|Riemersma|None` — default `FloydSteinberg` (`epdoptimize` profiles accept
+  `FloydSteinberg` and `None` only)
 
 Without prep, ESPHome quantises on-device by RGB thresholds, which bands badly on
 photos. Each `palette-*.png` holds the exact colours that map to the panel's

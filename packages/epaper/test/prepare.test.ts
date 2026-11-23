@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { type Exec, repoRoot, UsageError } from "@frame/cli";
 import { prepareImage, prepareMain } from "../src/prepare.ts";
 import { loadProfile } from "../src/profile.ts";
@@ -118,6 +118,108 @@ describe("prepareImage", () => {
   });
 });
 
+describe("epdoptimize backend", () => {
+  function epdRecorder() {
+    const calls: { input: string; output: string; w: number; h: number; type: string }[] = [];
+    const epd = async (input: string, output: string, w: number, h: number, type?: string) => {
+      calls.push({ input, output, w, h, type: type ?? "errorDiffusion" });
+    };
+    return { calls, epd };
+  }
+
+  test("resizes with magick (no tone mapping or remap), then dithers in-process", async () => {
+    const { calls: magickCalls, exec } = recorder();
+    const { calls, epd } = epdRecorder();
+    const lines: string[] = [];
+    const code = await prepareMain(
+      ["--profile", "spectra6-133", "/in/photo.HEIC", "/out/photo.png"],
+      { exec, epd, out: (l) => lines.push(l), env: {} },
+    );
+    expect(code).toBe(0);
+    const [bin, ...args] = magickCalls[0] ?? [];
+    expect(bin).toBe("magick");
+    expect(args.slice(0, -1)).toEqual([
+      "/in/photo.HEIC",
+      "-auto-orient",
+      "-colorspace",
+      "sRGB",
+      "-resize",
+      "1600x1200^",
+      "-gravity",
+      "center",
+      "-extent",
+      "1600x1200",
+      "-depth",
+      "8",
+    ]);
+    expect(calls).toEqual([
+      {
+        input: args.at(-1) as string,
+        output: "/out/photo.png",
+        w: 1600,
+        h: 1200,
+        type: "errorDiffusion",
+      },
+    ]);
+    expect(lines.join("\n")).toBe(
+      "wrote /out/photo.png (1600x1200, 6-colour dithered, profile=spectra6-133, backend=epdoptimize, dither=FloydSteinberg)",
+    );
+  });
+
+  test("--fit and --rotate reach the resize step", async () => {
+    const { calls: magickCalls, exec } = recorder();
+    const { epd } = epdRecorder();
+    await prepareMain(["--profile", "spectra6-133", "--fit", "--rotate", "/a.jpg", "/o.png"], {
+      exec,
+      epd,
+      out: () => {},
+      env: {},
+    });
+    const args = magickCalls[0] ?? [];
+    expect(args).toContain("-rotate");
+    expect(args).toContain("-background");
+  });
+
+  test("--dither None quantizes without diffusion", async () => {
+    const { exec } = recorder();
+    const { calls, epd } = epdRecorder();
+    await prepareMain(["--profile", "spectra6-133", "--dither", "None", "/a.jpg", "/o.png"], {
+      exec,
+      epd,
+      out: () => {},
+      env: {},
+    });
+    expect(calls[0]?.type).toBe("quantizationOnly");
+  });
+
+  test("--dither Riemersma is rejected before any work happens", async () => {
+    const { calls: magickCalls, exec } = recorder();
+    const { calls, epd } = epdRecorder();
+    await expect(
+      prepareMain(["--profile", "spectra6-133", "--dither", "Riemersma", "/a.jpg", "/o.png"], {
+        exec,
+        epd,
+        out: () => {},
+        env: {},
+      }),
+    ).rejects.toThrow(UsageError);
+    expect(magickCalls).toHaveLength(0);
+    expect(calls).toHaveLength(0);
+  });
+
+  test("removes its temp folder even when the dither fails", async () => {
+    const { calls: magickCalls, exec } = recorder();
+    const epd = async () => {
+      throw new Error("boom");
+    };
+    await expect(
+      prepareImage("/a.jpg", { profile: loadProfile("spectra6-133"), output: "/o.png" }, exec, epd),
+    ).rejects.toThrow("boom");
+    const resized = magickCalls[0]?.at(-1) as string;
+    expect(existsSync(dirname(resized))).toBe(false);
+  });
+});
+
 describe("prepare CLI", () => {
   const base = { out: () => {}, env: {} as Record<string, string> };
 
@@ -156,7 +258,8 @@ describe("prepare CLI", () => {
     await prepareMain(["a.jpg", "o.png"], {
       ...base,
       exec,
-      env: { EPAPER_PROFILE: "spectra6-133" },
+      epd: async () => {},
+      env: { EPAPER_PROFILE: "spectra6-133-art" },
     });
     expect(calls[0]).toContain("1600x1200^");
   });

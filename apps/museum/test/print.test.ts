@@ -61,15 +61,20 @@ describe("render", () => {
     expect(prepared).toEqual([[join(dir, "RP-X.composed.png"), out]]);
   });
 
-  test("the default prepare runs magick with the spectra6-133-art profile", async () => {
+  test("the default prepare resizes with magick, then dithers for the spectra6-133-art panel", async () => {
     const dir = tempDir();
     writeFileSync(join(dir, "s.png"), "x");
     const { calls, exec } = recorder();
-    await render(join(dir, "s.png"), join(dir, "o.png"), { exec });
-    const prepareCall = calls.find((c) => c.includes("-remap"));
-    expect(prepareCall?.[prepareCall.indexOf("-remap") + 1]).toBe(PALETTE);
-    expect(prepareCall).toContain("1600x1200^");
-    expect(prepareCall?.at(-1)).toBe(join(dir, "o.png"));
+    const dithered: unknown[][] = [];
+    const epd = async (...args: unknown[]) => {
+      dithered.push(args);
+    };
+    await render(join(dir, "s.png"), join(dir, "o.png"), { exec, epd });
+    const resizeCall = calls.find((c) => c.includes("1600x1200^"));
+    expect(resizeCall).not.toContain("-remap");
+    expect(dithered).toEqual([
+      [resizeCall?.at(-1), join(dir, "o.png"), 1600, 1200, "errorDiffusion"],
+    ]);
   });
 });
 

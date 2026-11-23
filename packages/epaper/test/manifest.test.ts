@@ -166,8 +166,9 @@ describe("--prepare", () => {
       return { code: 0, stdout: "", stderr: "" };
     };
     const out: string[] = [];
-    await manifestMain(["--dir", dir, "--profile", "spectra6-133", "--prepare"], {
+    await manifestMain(["--dir", dir, "--profile", "spectra6-133-art", "--prepare"], {
       exec,
+      epd: async () => {},
       out: (l) => out.push(l),
       err: () => {},
       env: { EPAPER_IMAGES: dir },
@@ -175,7 +176,7 @@ describe("--prepare", () => {
     expect(calls.map((c) => c[1])).toEqual([join(dir, "a.heic"), join(dir, "b.HEIC")]);
     expect(calls.every((c) => c.includes("1600x1200^"))).toBe(true);
     expect(
-      out.filter((l) => l.startsWith("wrote ") && l.includes("profile=spectra6-133")),
+      out.filter((l) => l.startsWith("wrote ") && l.includes("profile=spectra6-133-art")),
     ).toHaveLength(2);
   });
 

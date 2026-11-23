@@ -66,10 +66,10 @@ describe("profiles table", () => {
     expect(p.preFilter).toEqual([]);
   });
 
-  test("spectra6 uses magick with the colour pre-filter as separate argv tokens", () => {
+  test("spectra6 uses the epdoptimize backend with no magick pre-filter", () => {
     const p = loadProfile("spectra6-133");
-    expect(p.backend).toBe("magick");
-    expect(p.preFilter).toEqual(["-modulate", "95,160", "-sigmoidal-contrast", "4,50%"]);
+    expect(p.backend).toBe("epdoptimize");
+    expect(p.preFilter).toEqual([]);
   });
 
   test("dither defaults come from the profile", () => {
@@ -137,9 +137,7 @@ describe("profile CLI (same output as device_profile.py)", () => {
     expect((await cli("spectra6-133", "width")).text).toBe("1600");
     expect((await cli("acep565", "palette")).text).toBe("palette-acep7.png");
     expect((await cli("acep565", "ha_dir")).text).toBe("local/epaper");
-    expect((await cli("spectra6-133", "pre_filter")).text).toBe(
-      "-modulate 95,160 -sigmoidal-contrast 4,50%",
-    );
+    expect((await cli("spectra6-133", "backend")).text).toBe("epdoptimize");
   });
 
   test("--artwork and --palette print absolute paths", async () => {
