@@ -192,6 +192,40 @@ describe("epdoptimize backend", () => {
     expect(calls[0]?.type).toBe("quantizationOnly");
   });
 
+  test("--tone passes the preset through; without it no preset is passed", async () => {
+    const { exec } = recorder();
+    const tones: (string | undefined)[] = [];
+    const epd = async (
+      _i: string,
+      _o: string,
+      _w: number,
+      _h: number,
+      _t?: string,
+      tone?: string,
+    ) => {
+      tones.push(tone);
+    };
+    const deps = { exec, epd, out: () => {}, env: {} };
+    await prepareMain(["--profile", "spectra6-133", "/a.jpg", "/o.png"], deps);
+    await prepareMain(
+      ["--profile", "spectra6-133", "--tone", "balanced", "/a.jpg", "/o.png"],
+      deps,
+    );
+    expect(tones).toEqual([undefined, "balanced"]);
+  });
+
+  test("--tone rejects an unknown preset", async () => {
+    const { exec } = recorder();
+    await expect(
+      prepareMain(["--profile", "spectra6-133", "--tone", "neon", "/a.jpg", "/o.png"], {
+        exec,
+        epd: async () => {},
+        out: () => {},
+        env: {},
+      }),
+    ).rejects.toThrow(UsageError);
+  });
+
   test("--dither Riemersma is rejected before any work happens", async () => {
     const { calls: magickCalls, exec } = recorder();
     const { calls, epd } = epdRecorder();

@@ -9,7 +9,7 @@ import {
   runOrThrow,
   UsageError,
 } from "@frame/cli";
-import { epdDither } from "./epd.ts";
+import { EPD_TONES, epdDither } from "./epd.ts";
 import { type Dither, loadProfile, type Profile } from "./profile.ts";
 
 export interface PrepareOptions {
@@ -19,6 +19,7 @@ export interface PrepareOptions {
   fit?: boolean;
   rotate?: boolean;
   dither?: Dither;
+  tone?: string;
 }
 
 const DITHER_METHODS: readonly string[] = ["FloydSteinberg", "Riemersma", "None"];
@@ -108,6 +109,7 @@ export async function prepareImage(
       profile.width,
       profile.height,
       opts.dither === "None" ? "quantizationOnly" : "errorDiffusion",
+      opts.tone,
     );
   } finally {
     rmSync(work, { recursive: true, force: true });
@@ -128,6 +130,8 @@ options:
                    (default is cover + centre-crop, which fills the panel)
   --rotate         rotate 90 degrees first, for portrait photos/mounting
   --dither METHOD  FloydSteinberg (default), Riemersma or None
+  --tone PRESET    epdoptimize tone preset (default: vivid). Use balanced or soft for
+                   muted or pastel artwork; vivid over-saturates it
   -h, --help       show this help
 
 Profiles live in profiles.json; run \`bun profile.ts --list\`.
@@ -152,6 +156,7 @@ export async function prepareMain(argv: string[], deps: PrepareDeps = {}): Promi
         fit: { type: "boolean" },
         rotate: { type: "boolean" },
         dither: { type: "string" },
+        tone: { type: "string" },
       },
     },
     argv,
@@ -161,6 +166,10 @@ export async function prepareMain(argv: string[], deps: PrepareDeps = {}): Promi
   if (positionals.length > 2) throw new UsageError(`unexpected argument '${positionals[2]}'`);
   if (values.dither !== undefined && !DITHER_METHODS.includes(values.dither)) {
     throw new UsageError(`unknown dither '${values.dither}' (known: ${DITHER_METHODS.join(", ")})`);
+  }
+
+  if (values.tone !== undefined && !EPD_TONES.includes(values.tone)) {
+    throw new UsageError(`unknown tone '${values.tone}' (known: ${EPD_TONES.join(", ")})`);
   }
 
   const profile = loadProfile(values.profile, { env });
@@ -174,6 +183,7 @@ export async function prepareMain(argv: string[], deps: PrepareDeps = {}): Promi
       fit: values.fit,
       rotate: values.rotate,
       dither,
+      tone: values.tone,
     },
     deps.exec,
     deps.epd,

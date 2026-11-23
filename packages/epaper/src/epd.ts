@@ -1,6 +1,13 @@
 import { writeFileSync } from "node:fs";
 import { createCanvas, loadImage } from "canvas";
-import { aitjcizeSpectra6Palette, ditherImage, replaceColors } from "epdoptimize";
+import {
+  aitjcizeSpectra6Palette,
+  ditherImage,
+  getProcessingPresetNames,
+  replaceColors,
+} from "epdoptimize";
+
+export const EPD_TONES: readonly string[] = getProcessingPresetNames();
 
 export type EpdDither = "errorDiffusion" | "quantizationOnly";
 
@@ -12,6 +19,7 @@ export async function epdDither(
   width: number,
   height: number,
   ditheringType: EpdDither = "errorDiffusion",
+  tone = "vivid",
 ): Promise<void> {
   const image = await loadImage(input);
   const source = createCanvas(width, height);
@@ -23,7 +31,7 @@ export async function epdDither(
     dithered as never,
     {
       palette: aitjcizeSpectra6Palette,
-      processingPreset: "vivid",
+      processingPreset: tone,
       ditheringType,
       errorDiffusionMatrix: "floydSteinberg",
       serpentine: true,
