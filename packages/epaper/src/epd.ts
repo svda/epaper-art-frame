@@ -12,11 +12,11 @@ import {
 const ART_TONE = {
   toneMapping: {
     mode: "scurve",
-    exposure: -0.3,
+    exposure: -0.6,
     saturation: 0.3,
     strength: 0.7,
     shadowBoost: 0,
-    highlightCompress: -1.3,
+    highlightCompress: 1,
     midpoint: 0.5,
   },
   dynamicRangeCompression: { mode: "off" },
