@@ -130,8 +130,8 @@ options:
                    (default is cover + centre-crop, which fills the panel)
   --rotate         rotate 90 degrees first, for portrait photos/mounting
   --dither METHOD  FloydSteinberg (default), Riemersma or None
-  --tone PRESET    epdoptimize tone preset (default: vivid). Use balanced or soft for
-                   muted or pastel artwork; vivid over-saturates it
+  --tone PRESET    epdoptimize tone preset (default: vivid). "art" keeps pale or muted
+                   artwork rich; balanced and soft flatten it, vivid over-saturates it
   -h, --help       show this help
 
 Profiles live in profiles.json; run \`bun profile.ts --list\`.

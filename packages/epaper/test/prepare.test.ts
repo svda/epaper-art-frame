@@ -211,7 +211,8 @@ describe("epdoptimize backend", () => {
       ["--profile", "spectra6-133", "--tone", "balanced", "/a.jpg", "/o.png"],
       deps,
     );
-    expect(tones).toEqual([undefined, "balanced"]);
+    await prepareMain(["--profile", "spectra6-133", "--tone", "art", "/a.jpg", "/o.png"], deps);
+    expect(tones).toEqual([undefined, "balanced", "art"]);
   });
 
   test("--tone rejects an unknown preset", async () => {

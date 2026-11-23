@@ -7,7 +7,23 @@ import {
   replaceColors,
 } from "epdoptimize";
 
-export const EPD_TONES: readonly string[] = getProcessingPresetNames();
+// "art" is ours, not a library preset: the library's balanced/soft presets squeeze
+// the image into the panel's measured luminance range, which flattens pale artwork.
+const ART_TONE = {
+  toneMapping: {
+    mode: "scurve",
+    exposure: -0.3,
+    saturation: 0.3,
+    strength: 0.7,
+    shadowBoost: 0,
+    highlightCompress: -1.3,
+    midpoint: 0.5,
+  },
+  dynamicRangeCompression: { mode: "off" },
+  colorMatching: "rgb",
+};
+
+export const EPD_TONES: readonly string[] = [...getProcessingPresetNames(), "art"];
 
 export type EpdDither = "errorDiffusion" | "quantizationOnly";
 
@@ -31,7 +47,7 @@ export async function epdDither(
     dithered as never,
     {
       palette: aitjcizeSpectra6Palette,
-      processingPreset: tone,
+      ...(tone === "art" ? ART_TONE : { processingPreset: tone }),
       ditheringType,
       errorDiffusionMatrix: "floydSteinberg",
       serpentine: true,
