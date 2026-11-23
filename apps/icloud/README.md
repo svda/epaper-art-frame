@@ -29,13 +29,17 @@ bun apps/icloud/src/sync-album.ts --dry-run  # show what would happen; write not
 
 Config comes from `apps/icloud/.env` (see `.env.example`), overridden by real environment
 variables, overridden by CLI flags. Keys: `EPAPER_DEST`, `PHOTOS_LIBRARY`, `ALBUM`,
-`SYNC_INTERVAL_H`, `EPAPER_IMAGES`, `EPAPER_PROFILE`.
+`SYNC_INTERVAL_H`, `EPAPER_IMAGES`, `EPAPER_PROFILE`, `EPAPER_TONE`.
 
 `EPAPER_PROFILE` selects which panel to prepare for, and with it the artwork folder: the default
 (`acep565`) is the deployed 5.65" frame and `www/epaper/`, while `spectra6-133` is the 13.3"
 Spectra 6 frame and `www/epaper13/`. It is passed through to `prepare.ts` and
 `manifest.ts`, so the prepared images match that panel's dimensions and palette. See
 [`../epaper/profiles.json`](../epaper/profiles.json).
+
+`EPAPER_TONE` (optional, 13.3" profiles) picks the dither's tone preset, as `prepare.ts --tone`
+does. Leave it unset for photos (`vivid`); set `art` for artwork albums so pale and muted
+paintings keep their depth.
 
 ## 13" frame: modes
 

@@ -82,6 +82,12 @@ describe("resolveConfig", () => {
     expect(cfg.profile).toBe("spectra6-133");
   });
 
+  test("EPAPER_TONE is read from the env file, and a typo fails loudly", () => {
+    expect(resolve({ envFile: { EPAPER_TONE: "art" } }).tone).toBe("art");
+    expect(resolve({}).tone).toBeUndefined();
+    expect(() => resolve({ env: { EPAPER_TONE: "neon" } })).toThrow(UsageError);
+  });
+
   test("an unknown profile is a clean error, so a typo cannot prepare for the wrong panel", () => {
     expect(() => resolve({ env: { EPAPER_PROFILE: "no-such-panel" } })).toThrow(UsageError);
     expect(() => resolve({ env: { EPAPER_PROFILE: "no-such-panel" } })).toThrow("no-such-panel");

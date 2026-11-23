@@ -148,6 +148,21 @@ describe("prepareOne", () => {
     expect(magick).toContain("600x448^");
   });
 
+  test("a tone is passed on to the dither", async () => {
+    const { exec } = fakeExec();
+    const tones: (string | undefined)[] = [];
+    await prepareOne(photo(), setup(), {
+      exec,
+      epd: async (_i, _o, _w, _h, _t, tone) => {
+        tones.push(tone);
+      },
+      profile: "spectra6-133-art",
+      tone: "art",
+      exportFn: async (_p, dir) => [join(dir, "a.jpg")],
+    });
+    expect(tones).toEqual(["art"]);
+  });
+
   test("a profile selects that panel", async () => {
     const { calls, exec } = fakeExec();
     await prepareOne(photo(), setup(), {

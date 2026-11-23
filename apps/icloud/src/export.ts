@@ -67,6 +67,7 @@ export interface PrepareOneDeps {
   epd?: EpdRunner;
   exportFn?: ExportFn;
   profile?: string;
+  tone?: string;
 }
 
 // Export one photo and prepare it to `dest` as a panel-ready PNG for the profile's panel.
@@ -83,7 +84,12 @@ export async function prepareOne(
     if (!first) throw new Error(`export produced no file for ${photo.uuid}`);
     const src = await maybeConvertRaw(first, exportDir, run);
     const profile = loadProfile(deps.profile, { env: {} });
-    await prepareImage(src, { profile, outDir: dirname(dest), output: dest }, run, deps.epd);
+    await prepareImage(
+      src,
+      { profile, outDir: dirname(dest), output: dest, tone: deps.tone },
+      run,
+      deps.epd,
+    );
   } finally {
     rmSync(exportDir, { recursive: true, force: true });
   }

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { expandUser, main, parseArgs, readEnvFile, repoRoot, UsageError } from "@frame/cli";
-import { defaultProfileId, loadProfile, manifestMain, pushMain } from "@frame/epaper";
+import { defaultProfileId, EPD_TONES, loadProfile, manifestMain, pushMain } from "@frame/epaper";
 import { PLIST_TEMPLATE, renderPlist, resolveBunPath } from "./agent.ts";
 import { prepareOne as prepareOnePhoto } from "./export.ts";
 import {
@@ -35,6 +35,7 @@ export interface Config {
   intervalH: number;
   dryRun: boolean;
   profile?: string;
+  tone?: string;
 }
 
 export interface CliArgs {
@@ -80,6 +81,10 @@ export function resolveConfig(
   const resolvedProfile = loadProfile(profile, { env: {} });
   const artwork = pick(args.artworkDir, env, envFile, "EPAPER_IMAGES") as string | undefined;
   const library = pick(args.library, env, envFile, "PHOTOS_LIBRARY") as string | undefined;
+  const tone = (env.EPAPER_TONE ?? envFile.EPAPER_TONE) || undefined;
+  if (tone !== undefined && !EPD_TONES.includes(tone)) {
+    throw new UsageError(`unknown EPAPER_TONE '${tone}' (known: ${EPD_TONES.join(", ")})`);
+  }
   return {
     artworkOverride: artwork ? expandUser(artwork) : undefined,
     artworkDir: artwork ? expandUser(artwork) : profile ? resolvedProfile.artwork : defaultArtwork,
@@ -89,6 +94,7 @@ export function resolveConfig(
     intervalH,
     dryRun: Boolean(args.dryRun),
     profile,
+    tone,
   };
 }
 
@@ -256,7 +262,8 @@ export async function syncAlbumMain(argv: string[], deps: SyncAlbumDeps = {}): P
       cfg,
       source,
       deps.prepareOne ??
-        ((photo, dest) => prepareOnePhoto(photo, dest, { profile: cfg.profile || undefined })),
+        ((photo, dest) =>
+          prepareOnePhoto(photo, dest, { profile: cfg.profile || undefined, tone: cfg.tone })),
       manifestWriter(cfg.profile, deps.manifest),
     );
   } finally {
