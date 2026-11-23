@@ -94,6 +94,20 @@ globals:
     type: int
     restore_value: false
     initial_value: "1"
+  # Sleep-timer calibration, persisted: when the last scheduled sleep began
+  # (epoch s), how long it asked for, and the measured real/asked ratio.
+  - id: sleep_start
+    type: int
+    restore_value: true
+    initial_value: "0"
+  - id: sleep_req_s
+    type: int
+    restore_value: true
+    initial_value: "0"
+  - id: clock_k
+    type: float
+    restore_value: true
+    initial_value: "1.0"
 
 script:
   # Pick the folder for this wake, then fetch its manifest. Falls through to
@@ -221,17 +235,40 @@ script:
                 sleep_duration: !lambda |-
                   // Hours are ascending: the next slot is the first one still
                   // ahead of us; after today's last slot, tomorrow's first.
+                  // The RTC timer runs fast by a few percent, so a wake can land
+                  // minutes BEFORE its slot. A slot within the margin counts as
+                  // this wake's slot, or we would refresh twice minutes apart.
+                  const int margin_s = 15 * 60;
                   const std::initializer_list<int> hours = {${wake_hours}};
                   const auto now = id(wall_clock).now();
                   const int now_s = now.hour * 3600 + now.minute * 60 + now.second;
                   int first_h = -1, next_s = -1;
                   for (int h : hours) {
                     if (first_h < 0) first_h = h;
-                    if (next_s < 0 && h * 3600 > now_s) next_s = h * 3600;
+                    if (next_s < 0 && h * 3600 > now_s + margin_s) next_s = h * 3600;
                   }
                   if (next_s < 0) next_s = first_h * 3600 + 24 * 3600;
-                  ESP_LOGI("art", "next refresh in %d s", next_s - now_s);
-                  return (uint32_t) (next_s - now_s) * 1000;
+
+                  // Learn the sleep timer's error: it measures how long the
+                  // last sleep really took against what was requested, and
+                  // asks for a proportionally longer or shorter sleep. Skipped
+                  // when the ratio is implausible (e.g. a button wake cut the
+                  // sleep short).
+                  const time_t t_now = now.timestamp;
+                  if (id(sleep_req_s) > 0 && id(sleep_start) > 0) {
+                    float real_s = (float) (t_now - id(sleep_start)) - millis() / 1000.0f;
+                    float k = real_s / id(sleep_req_s);
+                    if (k > 0.9f && k < 1.1f) {
+                      id(clock_k) = k;
+                      ESP_LOGI("art", "sleep clock ratio %.4f (real %.0f s / asked %d s)", k, real_s, id(sleep_req_s));
+                    }
+                  }
+                  const int want_s = next_s - now_s;
+                  const int ask_s = (int) (want_s / id(clock_k) + 0.5f);
+                  id(sleep_start) = (int) t_now;
+                  id(sleep_req_s) = ask_s;
+                  ESP_LOGI("art", "next refresh in %d s (asking %d s)", want_s, ask_s);
+                  return (uint32_t) ask_s * 1000;
           else:
             - deep_sleep.enter: deep_sleep_1
 
