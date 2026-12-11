@@ -175,7 +175,7 @@ The 13.3" frame shows one of three artwork folders, chosen in Home Assistant wit
 
 | Mode | Content | Source | Local folder |
 |---|---|---|---|
-| `photos` | Personal photos | Shared album "epaper photo", `apps/icloud` (`.env`) | `www/epaper13-modes/photos/` |
+| `photos` | Personal photos | Shared album "epaper photo", `apps/icloud` (`photos.env`) | `www/epaper13-modes/photos/` |
 | `art` | Artwork | Shared album "epaper art", `apps/icloud` (`art.env`) | `www/epaper13-modes/art/` |
 | `gallery` | Rijksmuseum prints | `apps/museum/src/sync-prints.ts` | `www/epaper13-modes/gallery/` |
 

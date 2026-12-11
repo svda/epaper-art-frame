@@ -45,6 +45,7 @@ describe("renderPlist", () => {
     expect(data.Label).toBe("com.sander.epaper-album");
     expect(data.ProgramArguments).toEqual([
       "/opt/homebrew/bin/bun",
+      "--no-env-file",
       "/repo/apps/icloud/src/sync-album.ts",
     ]);
     expect(data.WorkingDirectory).toBe("/repo/apps/icloud");
@@ -73,6 +74,7 @@ describe("renderPlist", () => {
     expect(data.Label).toBe("com.sander.epaper-gallery");
     expect(data.ProgramArguments).toEqual([
       "/opt/homebrew/bin/bun",
+      "--no-env-file",
       "/repo/apps/icloud/src/sync-album.ts",
       "--config",
       "/a&b/gallery.env",

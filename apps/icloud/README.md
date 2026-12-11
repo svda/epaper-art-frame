@@ -56,6 +56,8 @@ EPAPER_IMAGES=www/epaper13-modes/photos \
 ```
 
 (`gallery`, the Rijksmuseum set, is pushed the same way from `www/epaper13-modes/gallery`, and `art` by the section below.)
+The `photos` mode has `photos.env` for scheduled runs: copy it, then install a job with
+`--label com.sander.epaper-photos` exactly as the `art` section shows.
 `apps/museum/src/set-mode.ts` and the live `www/epaper13/` folder belong to the older
 scheme and no longer drive the 13" frame.
 
@@ -92,7 +94,8 @@ launchctl list | grep epaper-album
 ```
 
 The plist runs `bun` by its stable PATH location (`/opt/homebrew/bin/bun`), not the versioned
-Homebrew install path, so a `brew upgrade` does not break it. The job logs to
+Homebrew install path, so a `brew upgrade` does not break it. It also passes `--no-env-file`
+so Bun does not auto-load `apps/icloud/.env` and override `--config`. The job logs to
 `apps/icloud/sync.log` and `sync.err.log`. Reload after a config change:
 
 ```
